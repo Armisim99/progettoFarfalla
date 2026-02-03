@@ -47,6 +47,31 @@ export const useAddBaseline = () => {
   });
 };
 
+export const useBulkAddBaselines = () => {
+  const queryClient = useQueryClient();
+  return useMutation<Baseline[], Error, BaselineInsert[]>({
+    mutationFn: async (newBaselines) => {
+      if (newBaselines.length === 0) {
+        throw new Error("Nessun dato da inserire.");
+      }
+      const { data, error } = await supabase
+        .from(TABLE_NAME)
+        .insert(newBaselines)
+        .select();
+
+      if (error) throw new Error(error.message);
+      return data as Baseline[];
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: [TABLE_NAME] });
+      showSuccess(`${data.length} baseline inseriti con successo!`);
+    },
+    onError: (error) => {
+      showError(`Errore nell'inserimento massivo dei baseline: ${error.message}`);
+    },
+  });
+};
+
 export const useUpdateBaseline = () => {
   const queryClient = useQueryClient();
   return useMutation<Baseline, Error, Baseline>({
