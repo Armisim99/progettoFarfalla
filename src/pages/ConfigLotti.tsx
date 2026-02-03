@@ -1,0 +1,12 @@
+import React from 'react';
+
+const ConfigLotti: React.FC = () => {
+  return (
+    <div className="p-8">
+      <h1 className="text-3xl font-bold text-indigo-700 dark:text-indigo-300 mb-4">Configurazione Lotti</h1>
+      <p className="text-lg text-gray-600 dark:text-gray-400">Questa è la pagina per la configurazione dei lotti di patching.</p>
+    </div>
+  );
+};
+
+export default ConfigLotti;
