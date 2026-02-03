@@ -108,7 +108,8 @@ const BaselineForm: React.FC<BaselineFormProps> = ({ initialData, onClose }) => 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[60vh] overflow-y-auto pr-2">
+        {/* Modificato per essere 1 colonna su mobile e 2 su desktop */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-h-[60vh] overflow-y-auto pr-2">
           {fields.map((field) => (
             <FormField
               key={field.name}
@@ -130,7 +131,7 @@ const BaselineForm: React.FC<BaselineFormProps> = ({ initialData, onClose }) => 
           <Button 
             type="submit" 
             disabled={isPending}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg"
+            className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg"
           >
             {isEdit ? (isPending ? "Salvataggio..." : "Salva Modifiche") : (isPending ? "Aggiunta..." : "Aggiungi Baseline")}
           </Button>
