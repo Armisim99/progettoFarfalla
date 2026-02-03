@@ -1,0 +1,94 @@
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/lib/supabase";
+import { Baseline, BaselineInsert } from "@/types/baseline";
+import { showSuccess, showError } from "@/utils/toast";
+
+const TABLE_NAME = "baseline";
+
+// --- Fetch Operations ---
+
+export const useBaselines = () => {
+  return useQuery<Baseline[], Error>({
+    queryKey: [TABLE_NAME],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from(TABLE_NAME)
+        .select("*")
+        .order("hostname", { ascending: true });
+
+      if (error) throw new Error(error.message);
+      return data as Baseline[];
+    },
+  });
+};
+
+// --- Mutation Operations ---
+
+export const useAddBaseline = () => {
+  const queryClient = useQueryClient();
+  return useMutation<Baseline, Error, BaselineInsert>({
+    mutationFn: async (newBaseline) => {
+      const { data, error } = await supabase
+        .from(TABLE_NAME)
+        .insert(newBaseline)
+        .select()
+        .single();
+
+      if (error) throw new Error(error.message);
+      return data as Baseline;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [TABLE_NAME] });
+      showSuccess("Baseline aggiunto con successo!");
+    },
+    onError: (error) => {
+      showError(`Errore nell'aggiunta del baseline: ${error.message}`);
+    },
+  });
+};
+
+export const useUpdateBaseline = () => {
+  const queryClient = useQueryClient();
+  return useMutation<Baseline, Error, Baseline>({
+    mutationFn: async (updatedBaseline) => {
+      const { id, ...updates } = updatedBaseline;
+      const { data, error } = await supabase
+        .from(TABLE_NAME)
+        .update(updates)
+        .eq("id", id)
+        .select()
+        .single();
+
+      if (error) throw new Error(error.message);
+      return data as Baseline;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [TABLE_NAME] });
+      showSuccess("Baseline aggiornato con successo!");
+    },
+    onError: (error) => {
+      showError(`Errore nell'aggiornamento del baseline: ${error.message}`);
+    },
+  });
+};
+
+export const useDeleteBaseline = () => {
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, string>({
+    mutationFn: async (id) => {
+      const { error } = await supabase
+        .from(TABLE_NAME)
+        .delete()
+        .eq("id", id);
+
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [TABLE_NAME] });
+      showSuccess("Baseline eliminato con successo!");
+    },
+    onError: (error) => {
+      showError(`Errore nell'eliminazione del baseline: ${error.message}`);
+    },
+  });
+};
