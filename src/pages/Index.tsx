@@ -32,11 +32,11 @@ const Index: React.FC = () => {
     setEditingBaseline(undefined);
   };
 
-  // Definisce le colonne per l'esportazione CSV
-  const exportColumns: (keyof Baseline)[] = [
-    "id", "company", "hostname", "service", "ip_address", "operating_system", 
+  // Definisce le colonne per l'esportazione CSV (escludendo id e created_at)
+  const exportColumns: (keyof Omit<Baseline, 'id' | 'created_at'>)[] = [
+    "company", "hostname", "service", "ip_address", "operating_system", 
     "site", "env", "patch_owner", "patch_policy", "patch_frequency", 
-    "patch_day", "patch_timeframe", "asset_id", "created_at"
+    "patch_day", "patch_timeframe", "asset_id"
   ];
 
   const handleExport = () => {
