@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useMemo } from "react";
 import { Baseline } from "@/types/baseline";
 import {
   Table,
@@ -9,9 +9,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2, ArrowUpDown, Search } from "lucide-react";
 import { useDeleteBaseline } from "@/api/baseline";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 interface BaselineTableProps {
   data: Baseline[];
@@ -19,8 +21,37 @@ interface BaselineTableProps {
   onEdit: (baseline: Baseline) => void;
 }
 
+type SortDirection = "asc" | "desc" | null;
+type BaselineKey = keyof Omit<Baseline, 'id' | 'created_at'>;
+
+interface ColumnConfig {
+  key: BaselineKey;
+  label: string;
+}
+
+const columnsConfig: ColumnConfig[] = [
+  { key: "company", label: "Company" },
+  { key: "hostname", label: "Hostname" },
+  { key: "service", label: "Service" },
+  { key: "ip_address", label: "IP Address" },
+  { key: "operating_system", label: "OS" },
+  { key: "site", label: "Site" },
+  { key: "env", label: "Env" },
+  { key: "patch_owner", label: "Patch Owner" },
+  { key: "patch_policy", label: "Policy" },
+  { key: "patch_frequency", label: "Frequency" },
+  { key: "patch_day", label: "Day" },
+  { key: "patch_timeframe", label: "TimeFrame" },
+  { key: "asset_id", label: "Asset ID" },
+];
+
 const BaselineTable: React.FC<BaselineTableProps> = ({ data, isLoading, onEdit }) => {
   const deleteMutation = useDeleteBaseline();
+  
+  const [sorting, setSorting] = useState<{ key: BaselineKey; direction: SortDirection }>({ key: "hostname", direction: "asc" });
+  const [filters, setFilters] = useState<Record<BaselineKey, string>>(() => 
+    columnsConfig.reduce((acc, col) => ({ ...acc, [col.key]: "" }), {} as Record<BaselineKey, string>)
+  );
 
   const handleDelete = (id: string) => {
     if (window.confirm("Sei sicuro di voler eliminare questo record?")) {
@@ -28,10 +59,55 @@ const BaselineTable: React.FC<BaselineTableProps> = ({ data, isLoading, onEdit }
     }
   };
 
-  const columns = [
-    "Company", "Hostname", "Service", "IP Address", "OS", "Site", "Env",
-    "Patch Owner", "Policy", "Frequency", "Day", "TimeFrame", "Asset ID", "Actions"
-  ];
+  // --- Filtering Logic ---
+  const filteredData = useMemo(() => {
+    if (!data) return [];
+
+    return data.filter(item => {
+      return columnsConfig.every(col => {
+        const filterValue = filters[col.key].toLowerCase().trim();
+        if (!filterValue) return true;
+        
+        const itemValue = String(item[col.key] || "").toLowerCase();
+        return itemValue.includes(filterValue);
+      });
+    });
+  }, [data, filters]);
+
+  // --- Sorting Logic ---
+  const sortedData = useMemo(() => {
+    if (!filteredData) return [];
+    
+    const { key, direction } = sorting;
+    if (!key || !direction) return filteredData;
+
+    return [...filteredData].sort((a, b) => {
+      const aValue = String(a[key] || "").toLowerCase();
+      const bValue = String(b[key] || "").toLowerCase();
+
+      if (aValue < bValue) return direction === "asc" ? -1 : 1;
+      if (aValue > bValue) return direction === "asc" ? 1 : -1;
+      return 0;
+    });
+  }, [filteredData, sorting]);
+
+  // --- Handlers ---
+
+  const handleSort = (key: BaselineKey) => {
+    setSorting(prev => {
+      let newDirection: SortDirection = "asc";
+      if (prev.key === key) {
+        if (prev.direction === "asc") newDirection = "desc";
+        else if (prev.direction === "desc") newDirection = null; // Cicla tra asc, desc, nessuno
+        else newDirection = "asc";
+      }
+      return { key, direction: newDirection };
+    });
+  };
+
+  const handleFilterChange = (key: BaselineKey, value: string) => {
+    setFilters(prev => ({ ...prev, [key]: value }));
+  };
 
   if (isLoading) {
     return (
@@ -56,31 +132,64 @@ const BaselineTable: React.FC<BaselineTableProps> = ({ data, isLoading, onEdit }
     <div className="overflow-x-auto">
       <Table>
         <TableHeader className="bg-indigo-100 dark:bg-indigo-900/50">
+          {/* Row 1: Column Headers (Sortable) */}
           <TableRow>
-            {columns.map((col) => (
-              <TableHead key={col} className="font-bold text-indigo-800 dark:text-indigo-200 whitespace-nowrap">
-                {col}
+            {columnsConfig.map((col) => (
+              <TableHead key={col.key} className="font-bold text-indigo-800 dark:text-indigo-200 whitespace-nowrap p-2">
+                <Button
+                  variant="ghost"
+                  onClick={() => handleSort(col.key)}
+                  className="p-0 h-auto hover:bg-transparent text-left font-bold text-indigo-800 dark:text-indigo-200"
+                >
+                  {col.label}
+                  <ArrowUpDown className={cn("ml-2 h-4 w-4 transition-opacity", 
+                    sorting.key === col.key ? "opacity-100" : "opacity-40"
+                  )} />
+                </Button>
               </TableHead>
             ))}
+            {/* Actions Column Header (Non-sortable) */}
+            <TableHead className="font-bold text-indigo-800 dark:text-indigo-200 whitespace-nowrap p-2">
+              Actions
+            </TableHead>
+          </TableRow>
+          
+          {/* Row 2: Filter Inputs */}
+          <TableRow className="hover:bg-indigo-100 dark:hover:bg-indigo-900/50 border-b-2 border-indigo-200 dark:border-indigo-800">
+            {columnsConfig.map((col) => (
+              <TableHead key={`filter-${col.key}`} className="p-2">
+                <div className="relative">
+                  <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder={`Cerca ${col.label}...`}
+                    value={filters[col.key]}
+                    onChange={(e) => handleFilterChange(col.key, e.target.value)}
+                    className="h-8 pl-8 text-xs rounded-md bg-white dark:bg-gray-800 border-indigo-300 dark:border-indigo-700 focus:ring-indigo-500"
+                  />
+                </div>
+              </TableHead>
+            ))}
+            {/* Empty cell for Actions column */}
+            <TableHead className="p-2"></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {data.map((item) => (
+          {sortedData.map((item) => (
             <TableRow key={item.id} className="hover:bg-indigo-50/50 dark:hover:bg-gray-800 transition-colors">
-              <TableCell className="font-medium">{item.company}</TableCell>
-              <TableCell>{item.hostname}</TableCell>
-              <TableCell>{item.service}</TableCell>
-              <TableCell>{item.ip_address}</TableCell>
-              <TableCell>{item.operating_system}</TableCell>
-              <TableCell>{item.site}</TableCell>
-              <TableCell>{item.env}</TableCell>
-              <TableCell>{item.patch_owner}</TableCell>
-              <TableCell>{item.patch_policy}</TableCell>
-              <TableCell>{item.patch_frequency}</TableCell>
-              <TableCell>{item.patch_day}</TableCell>
-              <TableCell>{item.patch_timeframe}</TableCell>
-              <TableCell>{item.asset_id}</TableCell>
-              <TableCell className="flex space-x-2">
+              <TableCell className="font-medium whitespace-nowrap">{item.company}</TableCell>
+              <TableCell className="whitespace-nowrap">{item.hostname}</TableCell>
+              <TableCell className="whitespace-nowrap">{item.service}</TableCell>
+              <TableCell className="whitespace-nowrap">{item.ip_address}</TableCell>
+              <TableCell className="whitespace-nowrap">{item.operating_system}</TableCell>
+              <TableCell className="whitespace-nowrap">{item.site}</TableCell>
+              <TableCell className="whitespace-nowrap">{item.env}</TableCell>
+              <TableCell className="whitespace-nowrap">{item.patch_owner}</TableCell>
+              <TableCell className="whitespace-nowrap">{item.patch_policy}</TableCell>
+              <TableCell className="whitespace-nowrap">{item.patch_frequency}</TableCell>
+              <TableCell className="whitespace-nowrap">{item.patch_day}</TableCell>
+              <TableCell className="whitespace-nowrap">{item.patch_timeframe}</TableCell>
+              <TableCell className="whitespace-nowrap">{item.asset_id}</TableCell>
+              <TableCell className="flex space-x-2 whitespace-nowrap">
                 <Button
                   variant="ghost"
                   size="icon"
@@ -101,6 +210,13 @@ const BaselineTable: React.FC<BaselineTableProps> = ({ data, isLoading, onEdit }
               </TableCell>
             </TableRow>
           ))}
+          {sortedData.length === 0 && !isLoading && (
+             <TableRow>
+                <TableCell colSpan={columnsConfig.length + 1} className="h-24 text-center text-muted-foreground">
+                  Nessun risultato trovato per i filtri correnti.
+                </TableCell>
+             </TableRow>
+          )}
         </TableBody>
       </Table>
     </div>
