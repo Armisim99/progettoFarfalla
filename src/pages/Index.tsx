@@ -8,16 +8,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import BaselineTable from "@/components/BaselineTable";
 import BaselineForm from "@/components/BaselineForm";
 import CsvImportDialog from "@/components/CsvImportDialog";
+import CsvExportDialog from "@/components/CsvExportDialog";
 import { useBaselines, useBulkDeleteBaselines } from "@/api/baseline";
 import { Baseline } from "@/types/baseline";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MadeWithDyad } from "@/components/made-with-dyad";
-import { convertToCsv, downloadCsv, Separator } from "@/utils/csv";
-import { Label } from "@/components/ui/label";
 
 const Index: React.FC = () => {
   const { data: baselines, isLoading } = useBaselines();
@@ -26,7 +24,6 @@ const Index: React.FC = () => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingBaseline, setEditingBaseline] = useState<Baseline | undefined>(undefined);
   const [selectedBaselineIds, setSelectedBaselineIds] = useState<Set<string>>(new Set());
-  const [exportSeparator, setExportSeparator] = useState<Separator>(',');
 
   const handleOpenDialog = (baseline?: Baseline) => {
     setEditingBaseline(baseline);
@@ -54,24 +51,6 @@ const Index: React.FC = () => {
             }
         });
     }
-  };
-
-  // Definisce le colonne per l'esportazione CSV (escludendo id e created_at)
-  const exportColumns: (keyof Omit<Baseline, 'id' | 'created_at'>)[] = [
-    "company", "hostname", "service", "ip_address", "operating_system", 
-    "site", "env", "patch_owner", "patch_policy", "patch_frequency", 
-    "patch_day", "patch_timeframe", "asset_id"
-  ];
-
-  const handleExport = () => {
-    if (!baselines || baselines.length === 0) {
-      alert("Nessun dato da esportare.");
-      return;
-    }
-    
-    // Pass the selected separator to convertToCsv
-    const csvString = convertToCsv(baselines, exportColumns, exportSeparator);
-    downloadCsv(csvString, `baseline_export_${new Date().toISOString().split('T')[0]}.csv`);
   };
 
   const isBulkDeletePending = bulkDeleteMutation.isPending;
@@ -102,7 +81,7 @@ const Index: React.FC = () => {
             </Button>
           )}
 
-          {/* Import Button */}
+          {/* Import Button (Modal) */}
           <CsvImportDialog>
             <Button
               variant="outline"
@@ -112,32 +91,16 @@ const Index: React.FC = () => {
             </Button>
           </CsvImportDialog>
 
-          {/* Export Controls */}
-          <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center w-full sm:w-auto">
-            <div className="w-full sm:w-[150px]">
-                <Label htmlFor="export-separator" className="sr-only">Separatore</Label>
-                <Select 
-                  value={exportSeparator} 
-                  onValueChange={(value: Separator) => setExportSeparator(value)}
-                >
-                  <SelectTrigger id="export-separator" className="h-11 rounded-xl border-indigo-300 dark:border-indigo-700">
-                    <SelectValue placeholder="Separatore" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value=",">Virgola (,)</SelectItem>
-                    <SelectItem value=";">Punto e Virgola (;)</SelectItem>
-                  </SelectContent>
-                </Select>
-            </div>
+          {/* Export Button (Modal) */}
+          <CsvExportDialog baselines={baselines} isLoading={isLoading}>
             <Button
               variant="outline"
-              onClick={handleExport}
               disabled={isLoading || !baselines || baselines.length === 0}
               className="w-full sm:w-auto border-indigo-500 text-indigo-600 hover:bg-indigo-50 rounded-xl shadow-md transition-transform duration-200 ease-in-out transform hover:scale-[1.02] px-6 py-3"
             >
               <Download className="mr-2 h-5 w-5" /> Esporta
             </Button>
-          </div>
+          </CsvExportDialog>
 
           {/* Add Baseline Button (Existing) */}
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
