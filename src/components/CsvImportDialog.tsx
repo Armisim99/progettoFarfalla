@@ -9,11 +9,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Upload, FileText, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { parseCsv } from "@/utils/csv";
+import { parseCsv, Separator } from "@/utils/csv";
 import { useBulkAddBaselines } from "@/api/baseline";
 import { showError } from "@/utils/toast";
 import { BaselineInsert } from "@/types/baseline";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
 
 interface CsvImportDialogProps {
   children: React.ReactNode;
@@ -24,6 +26,7 @@ const CsvImportDialog: React.FC<CsvImportDialogProps> = ({ children }) => {
   const [file, setFile] = useState<File | null>(null);
   const [parsedDataCount, setParsedDataCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [importSeparator, setImportSeparator] = useState<Separator>(',');
 
   const bulkAddMutation = useBulkAddBaselines();
 
@@ -49,7 +52,8 @@ const CsvImportDialog: React.FC<CsvImportDialogProps> = ({ children }) => {
     reader.onload = (e) => {
       try {
         const csvString = e.target?.result as string;
-        const dataToInsert: BaselineInsert[] = parseCsv(csvString);
+        // Pass the selected separator to parseCsv
+        const dataToInsert: BaselineInsert[] = parseCsv(csvString, importSeparator);
         
         if (dataToInsert.length === 0) {
             setError("Il file CSV è vuoto o non contiene dati validi.");
@@ -97,6 +101,22 @@ const CsvImportDialog: React.FC<CsvImportDialogProps> = ({ children }) => {
             Carica un file CSV. Assicurati che le colonne corrispondano a: company, hostname, service, ip_address, operating_system, site, env, patch_owner, patch_policy, patch_frequency, patch_day, patch_timeframe, asset_id.
           </p>
           
+          <div className="space-y-2">
+            <Label htmlFor="csv-separator">Separatore CSV</Label>
+            <Select 
+              value={importSeparator} 
+              onValueChange={(value: Separator) => setImportSeparator(value)}
+            >
+              <SelectTrigger id="csv-separator" className="w-full rounded-lg">
+                <SelectValue placeholder="Seleziona separatore" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value=",">Virgola (,)</SelectItem>
+                <SelectItem value=";">Punto e Virgola (;)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
           <div className="flex items-center space-x-2">
             <Input 
               id="csv-file" 

@@ -117,3 +117,27 @@ export const useDeleteBaseline = () => {
     },
   });
 };
+
+export const useBulkDeleteBaselines = () => {
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, string[]>({
+    mutationFn: async (ids) => {
+      if (ids.length === 0) {
+        throw new Error("Nessun record selezionato per l'eliminazione.");
+      }
+      const { error } = await supabase
+        .from(TABLE_NAME)
+        .delete()
+        .in("id", ids);
+
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: [TABLE_NAME] });
+      showSuccess(`${variables.length} baseline eliminati con successo!`);
+    },
+    onError: (error) => {
+      showError(`Errore nell'eliminazione massiva dei baseline: ${error.message}`);
+    },
+  });
+};

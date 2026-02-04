@@ -1,11 +1,13 @@
 import { BaselineInsert } from "@/types/baseline";
 
+export type Separator = ',' | ';';
+
 // Utility per convertire un array di oggetti in una stringa CSV
-export const convertToCsv = (data: any[], columns: string[]): string => {
+export const convertToCsv = (data: any[], columns: string[], separator: Separator = ','): string => {
   if (data.length === 0) return "";
 
   // Crea l'intestazione
-  const header = columns.join(",");
+  const header = columns.join(separator);
   
   // Crea le righe
   const rows = data.map(row => 
@@ -13,11 +15,12 @@ export const convertToCsv = (data: any[], columns: string[]): string => {
       let value = row[col] === null || row[col] === undefined ? "" : String(row[col]);
       // Escape delle doppie virgolette e wrapping se necessario
       value = value.replace(/"/g, '""');
-      if (value.includes(',') || value.includes('\n') || value.includes('"')) {
+      // Check if wrapping is needed based on the chosen separator
+      if (value.includes(separator) || value.includes('\n') || value.includes('"')) {
         value = `"${value}"`;
       }
       return value;
-    }).join(",")
+    }).join(separator)
   );
 
   return [header, ...rows].join("\n");
@@ -39,12 +42,12 @@ export const downloadCsv = (csvString: string, filename: string) => {
 };
 
 // Utility per parsare una stringa CSV in un array di oggetti BaselineInsert
-export const parseCsv = (csvString: string): BaselineInsert[] => {
+export const parseCsv = (csvString: string, separator: Separator = ','): BaselineInsert[] => {
   const lines = csvString.trim().split('\n');
   if (lines.length < 2) return [];
 
   // Intestazione: normalizza per la corrispondenza
-  const header = lines[0].split(',').map(h => h.trim().toLowerCase().replace(/ /g, '_'));
+  const header = lines[0].split(separator).map(h => h.trim().toLowerCase().replace(/ /g, '_'));
   const data: BaselineInsert[] = [];
 
   // Chiavi attese (devono corrispondere a BaselineInsert)
@@ -73,8 +76,8 @@ export const parseCsv = (csvString: string): BaselineInsert[] => {
     const line = lines[i].trim();
     if (!line) continue;
 
-    // Parsing semplice: split per virgola. (ATTENZIONE: fragile con campi quotati complessi)
-    const values = line.split(','); 
+    // Parsing: split per il separatore fornito
+    const values = line.split(separator); 
     
     const row: Partial<BaselineInsert> = {};
     let isValidRow = true;
