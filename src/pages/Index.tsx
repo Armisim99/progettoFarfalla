@@ -24,6 +24,9 @@ const Index: React.FC = () => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingBaseline, setEditingBaseline] = useState<Baseline | undefined>(undefined);
   const [selectedBaselineIds, setSelectedBaselineIds] = useState<Set<string>>(new Set());
+  // Stato per tenere traccia dei dati attualmente visualizzati (filtrati/ordinati)
+  const [visibleBaselines, setVisibleBaselines] = useState<Baseline[]>([]);
+
 
   const handleOpenDialog = (baseline?: Baseline) => {
     setEditingBaseline(baseline);
@@ -39,12 +42,19 @@ const Index: React.FC = () => {
     setSelectedBaselineIds(newSelection);
   };
 
-  const handleBulkDelete = () => {
-    if (selectedBaselineIds.size === 0) return;
-    
-    const idsToDelete = Array.from(selectedBaselineIds);
+  const handleDataViewChange = (visibleData: Baseline[]) => {
+    setVisibleBaselines(visibleData);
+  };
 
-    if (window.confirm(`Sei sicuro di voler eliminare ${idsToDelete.length} record selezionati? Questa azione è irreversibile.`)) {
+  const handleBulkDelete = () => {
+    // Filtra gli ID selezionati per includere solo quelli che sono attualmente visibili
+    // (anche se BaselineTable gestisce la selezione solo sui visibili, questo è un controllo di sicurezza)
+    const visibleIds = new Set(visibleBaselines.map(b => b.id));
+    const idsToDelete = Array.from(selectedBaselineIds).filter(id => visibleIds.has(id));
+    
+    if (idsToDelete.length === 0) return;
+
+    if (window.confirm(`Sei sicuro di voler eliminare ${idsToDelete.length} record selezionati (visibili)? Questa azione è irreversibile.`)) {
         bulkDeleteMutation.mutate(idsToDelete, {
             onSuccess: () => {
                 setSelectedBaselineIds(new Set()); // Clear selection on success
@@ -64,7 +74,7 @@ const Index: React.FC = () => {
         </h1>
         <div className="flex flex-wrap gap-3 w-full justify-end">
           
-          {/* Bulk Delete Button */}
+          {/* Bulk Delete Button - Operates on selected visible items */}
           {isAnySelected && (
             <Button
               variant="destructive"
@@ -91,14 +101,14 @@ const Index: React.FC = () => {
             </Button>
           </CsvImportDialog>
 
-          {/* Export Button (Modal) */}
-          <CsvExportDialog baselines={baselines} isLoading={isLoading}>
+          {/* Export Button (Modal) - Operates on visible data */}
+          <CsvExportDialog baselines={visibleBaselines} isLoading={isLoading}>
             <Button
               variant="outline"
-              disabled={isLoading || !baselines || baselines.length === 0}
+              disabled={isLoading || visibleBaselines.length === 0}
               className="w-full sm:w-auto border-indigo-500 text-indigo-600 hover:bg-indigo-50 rounded-xl shadow-md transition-transform duration-200 ease-in-out transform hover:scale-[1.02] px-6 py-3"
             >
-              <Download className="mr-2 h-5 w-5" /> Esporta
+              <Download className="mr-2 h-5 w-5" /> Esporta Visualizzati ({visibleBaselines.length})
             </Button>
           </CsvExportDialog>
 
@@ -140,6 +150,7 @@ const Index: React.FC = () => {
             onEdit={handleOpenDialog}
             selectedIds={selectedBaselineIds}
             onSelectChange={handleSelectChange}
+            onDataViewChange={handleDataViewChange} // Passa il callback
           />
         </CardContent>
       </Card>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { Baseline } from "@/types/baseline";
 import {
   Table,
@@ -22,6 +22,8 @@ interface BaselineTableProps {
   onEdit: (baseline: Baseline) => void;
   selectedIds: Set<string>;
   onSelectChange: (selectedIds: Set<string>) => void;
+  // Nuovo prop per notificare il genitore sui dati visualizzati
+  onDataViewChange: (visibleData: Baseline[]) => void;
 }
 
 type SortDirection = "asc" | "desc" | null;
@@ -48,7 +50,7 @@ const columnsConfig: ColumnConfig[] = [
   { key: "asset_id", label: "Asset ID" },
 ];
 
-const BaselineTable: React.FC<BaselineTableProps> = ({ data, isLoading, onEdit, selectedIds, onSelectChange }) => {
+const BaselineTable: React.FC<BaselineTableProps> = ({ data, isLoading, onEdit, selectedIds, onSelectChange, onDataViewChange }) => {
   const deleteMutation = useDeleteBaseline();
   
   const [sorting, setSorting] = useState<{ key: BaselineKey; direction: SortDirection }>({ key: "hostname", direction: "asc" });
@@ -61,30 +63,6 @@ const BaselineTable: React.FC<BaselineTableProps> = ({ data, isLoading, onEdit, 
       deleteMutation.mutate(id);
     }
   };
-
-  // --- Selection Handlers ---
-  const handleSelectAll = (checked: boolean) => {
-    if (!data) return;
-    const newSelection = new Set<string>();
-    if (checked) {
-        data.forEach(item => newSelection.add(item.id));
-    }
-    onSelectChange(newSelection);
-  };
-
-  const handleSelectItem = (id: string, checked: boolean) => {
-    const newSelection = new Set(selectedIds);
-    if (checked) {
-        newSelection.add(id);
-    } else {
-        newSelection.delete(id);
-    }
-    onSelectChange(newSelection);
-  };
-
-  const isAllSelected = data.length > 0 && selectedIds.size === data.length;
-  const isIndeterminate = selectedIds.size > 0 && selectedIds.size < data.length;
-
 
   // --- Filtering Logic ---
   const filteredData = useMemo(() => {
@@ -117,6 +95,40 @@ const BaselineTable: React.FC<BaselineTableProps> = ({ data, isLoading, onEdit, 
       return 0;
     });
   }, [filteredData, sorting]);
+
+  // Notifica il genitore ogni volta che i dati visualizzati cambiano
+  useEffect(() => {
+    onDataViewChange(sortedData);
+  }, [sortedData, onDataViewChange]);
+
+
+  // --- Selection Handlers ---
+  const handleSelectAll = (checked: boolean) => {
+    const newSelection = new Set<string>();
+    if (checked) {
+        // Seleziona solo gli ID dei dati attualmente visualizzati (filtrati/ordinati)
+        sortedData.forEach(item => newSelection.add(item.id));
+    }
+    onSelectChange(newSelection);
+  };
+
+  const handleSelectItem = (id: string, checked: boolean) => {
+    const newSelection = new Set(selectedIds);
+    if (checked) {
+        newSelection.add(id);
+    } else {
+        newSelection.delete(id);
+    }
+    onSelectChange(newSelection);
+  };
+
+  // Calcola lo stato di selezione basato solo sui dati VISUALIZZATI
+  const visibleIds = new Set(sortedData.map(d => d.id));
+  const selectedVisibleCount = sortedData.filter(item => selectedIds.has(item.id)).length;
+  
+  const isAllSelected = sortedData.length > 0 && selectedVisibleCount === sortedData.length;
+  const isIndeterminate = selectedVisibleCount > 0 && selectedVisibleCount < sortedData.length;
+
 
   // --- Handlers ---
 

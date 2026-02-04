@@ -7,7 +7,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Upload, FileText, Loader2 } from "lucide-react";
+import { Upload, FileText, Loader2, FileInput } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { parseCsv, Separator } from "@/utils/csv";
 import { useBulkAddBaselines } from "@/api/baseline";
@@ -16,6 +16,7 @@ import { BaselineInsert } from "@/types/baseline";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 interface CsvImportDialogProps {
   children: React.ReactNode;
@@ -117,14 +118,28 @@ const CsvImportDialog: React.FC<CsvImportDialogProps> = ({ children }) => {
             </Select>
           </div>
 
-          <div className="flex items-center space-x-2">
-            <Input 
-              id="csv-file" 
-              type="file" 
-              accept=".csv" 
-              onChange={handleFileChange} 
-              className="col-span-3"
-            />
+          {/* Nuovo layout per il selettore di file */}
+          <div className="space-y-2">
+            <Label htmlFor="csv-file" className="block">Seleziona File CSV</Label>
+            <div className="relative">
+              <Input 
+                id="csv-file" 
+                type="file" 
+                accept=".csv" 
+                onChange={handleFileChange} 
+                className="absolute inset-0 opacity-0 cursor-pointer h-full"
+              />
+              <div className={cn(
+                "flex items-center justify-between p-3 border-2 border-dashed rounded-lg transition-colors",
+                "text-muted-foreground hover:bg-gray-50 dark:hover:bg-gray-800",
+                file ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20" : "border-gray-300 dark:border-gray-700"
+              )}>
+                <span className="truncate pr-4">
+                  {file ? file.name : "Nessun file selezionato (.csv)"}
+                </span>
+                <FileInput className="h-5 w-5 flex-shrink-0" />
+              </div>
+            </div>
           </div>
 
           {file && (
